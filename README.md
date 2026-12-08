@@ -169,6 +169,10 @@ File content:
 - labels.csv: Contains maping from label value to internal name and standard terminology. The file may be in a subfolder within the zip achive, but it is recommended to be placed directly in the root folder in the zip archive (if the file is not found in the root folder then the whole archive content will be searched).
 - model.pt: Model weights. It must be in the same folder as labels.csv.
 
+Meaning of `LabelValue` in labels.csv depends on the model output:
+- Single-channel output (non-overlapping segments, softmax): the result is a 3D labelmap and `LabelValue` is the voxel value of the segment.
+- Multi-channel output (potentially overlapping segments, sigmoid; for example [KiTS23](https://github.com/Project-MONAI/tutorials/blob/main/auto3dseg/tasks/kits23/README.md)): each output channel is saved as a separate binary segment and output channel `i` (starting from 0) is described by the row with `LabelValue = i+1`. Channels without a matching row are named `Segment <i+1>`; rows without a matching channel are ignored.
+
 ## Contributing
 
 Contributions to this extensions are welcome. Please send a pull request with any suggested changes. [3D Slicer contribution guidelines](https://github.com/Slicer/Slicer/blob/main/CONTRIBUTING.md) apply.
