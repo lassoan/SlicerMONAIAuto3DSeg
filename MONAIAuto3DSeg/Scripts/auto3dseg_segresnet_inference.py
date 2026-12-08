@@ -28,6 +28,8 @@ from monai.transforms import (
     Spacingd,
     Orientationd,
     ConcatItemsd,
+    CopyItemsd,
+    DeleteItemsd,
 )
 
 
@@ -223,16 +225,17 @@ def main(model_file,
         # make input Transform chain
         main_normalize_mode = config["normalize_mode"]
         intensity_bounds = config["intensity_bounds"]
+        foreground_source_key = "foreground_source"
+        crop_foreground = config.get("crop_foreground", True)
+        # keep an unnormalized copy of the first image, only needed for computing the foreground crop
+        ts = [CopyItemsd(keys=keys[0], names=foreground_source_key)] if crop_foreground else []
         if len(keys) == 1:  # only one input image
-            ts = [
+            ts.extend([
                 ConcatItemsd(keys=keys, name="image", dim=0),
                 EnsureTyped(keys="image", data_type="tensor", dtype=torch.float, allow_missing_keys=True)
-            ]
+            ])
             _add_normalization_transforms(ts, "image", main_normalize_mode, intensity_bounds)
         else:  # multiple input images
-            ts = [
-            ]
-
             extra_modalities = OrderedDict(config['extra_modalities'])
             normalize_modes = [main_normalize_mode] + list(extra_modalities.values())
             for key, normalize_mode in zip(keys, normalize_modes):
@@ -246,10 +249,11 @@ def main(model_file,
             print('Using orientation_ras')
             # we assume LPS physical coordinate system orientation
             # This code is only tested with NRRD files that use LPS space
-            ts.append(Orientationd(keys="image", axcodes="RAS"))  # reorient #
-        if config.get("crop_foreground", True):
+            ts.append(Orientationd(keys=["image", foreground_source_key], axcodes="RAS", allow_missing_keys=True))  # reorient #
+        if crop_foreground:
             print('Using crop_foreground')
-            ts.append(CropForegroundd(keys="image", source_key="image1", margin=10, allow_smaller=True))  # subcrop
+            ts.append(CropForegroundd(keys="image", source_key=foreground_source_key, margin=10, allow_smaller=True))  # subcrop
+            ts.append(DeleteItemsd(keys=foreground_source_key))
 
         if config.get("resample_resolution", None) is not None:
             pixdim = list(config["resample_resolution"])
